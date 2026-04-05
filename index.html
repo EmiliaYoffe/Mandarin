@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>מנדרין 456 - מערכת ניטור</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #12131c;
+            --sidebar-bg: #1a1b2e;
+            --card-bg: rgba(30, 31, 55, 0.95);
+            --accent-purple: #7b61ff;
+            --accent-cyan: #00f2ff;
+            --accent-orange: #ff8c00;
+            --status-red: #ff4d4d;
+            --status-green: #2ecc71;
+            --text-white: #ffffff;
+        }
+
+        body, html { margin: 0; padding: 0; height: 100%; font-family: 'Assistant', sans-serif; background-color: var(--bg-dark); color: #e1e1e6; overflow: hidden; }
+
+        /* --- 1. ЭКРАН ВХОДА (п.1, Источник 4, 5) --- */
+        #loginPage { position: fixed; inset: 0; background: radial-gradient(circle, #1c1d3a 0%, #0a0b14 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10000; }
+        .login-header { text-align: center; margin-bottom: 40px; }
+        .login-header h1 { font-size: 72px; font-weight: 800; color: white; margin: 0; }
+        .login-header p { font-size: 22px; color: #ccc; margin-top: -5px; }
+        
+        .login-card { width: 460px; padding: 90px 45px 45px; position: relative; border: 2.5px solid var(--accent-cyan); border-radius: 15px; background: var(--card-bg); box-shadow: 0 0 30px rgba(0, 242, 255, 0.2); }
+        .login-logo { position: absolute; top: -90px; left: 50%; transform: translateX(-50%); width: 170px; height: 170px; z-index: 10; background: url('https://upload.wikimedia.org/wikipedia/commons/4/43/Mandarin_orange_fruit.png') no-repeat center/contain; }
+        .login-logo::after { content: ""; position: absolute; inset: 0; background: url('https://upload.wikimedia.org/wikipedia/commons/5/5f/Israel_Defense_Forces_insignia.svg') no-repeat center/55%; filter: drop-shadow(0 0 5px gold); }
+
+        .field { position: relative; margin-bottom: 20px; }
+        .field i { position: absolute; right: 15px; top: 15px; color: var(--accent-purple); }
+        .field input { width: 100%; padding: 14px 45px 14px 15px; background: rgba(0,0,0,0.5); border: 1.5px solid var(--accent-purple); border-radius: 10px; color: white; text-align: right; outline: none; box-sizing: border-box; }
+        
+        .login-btn { width: 100%; padding: 16px; border-radius: 10px; border: none; background: #6f42c1; color: white; font-weight: 700; cursor: pointer; transition: 0.3s; font-size: 19px; }
+        .login-btn:hover { background: #5a32a3; box-shadow: 0 0 20px rgba(111, 66, 193, 0.4); }
+        
+        .forgot-pass { text-align: center; font-size: 13px; color: #888; margin-top: 20px; }
+        .watermark { position: fixed; bottom: 15px; right: 15px; font-size: 13px; color: rgba(255,255,255,0.3); font-weight: 600; }
+
+        /* --- 2. АДМИН ЭФФЕКТЫ (п.2) --- */
+        #adminTransition { position: fixed; inset: 0; backdrop-filter: blur(50px); background: rgba(0,0,0,0.7); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 11000; }
+        .admin-tri { color: var(--status-red); font-size: 110px; margin-bottom: 25px; }
+        .loader { width: 50px; height: 50px; border: 5px solid #333; border-top: 5px solid var(--accent-orange); border-radius: 50%; animation: spin 1s linear infinite; margin-top: 35px; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        #adminBorder { position: fixed; inset: 0; border: 4px solid var(--accent-orange); box-shadow: 0 0 15px rgba(255, 140, 0, 0.3); pointer-events: none; z-index: 9999; display: none; }
+
+        /* --- 4. БОКОВОЕ МЕНЮ (п.4, 6) --- */
+        aside { position: fixed; left: 0; top: 0; bottom: 0; width: 75px; background: var(--sidebar-bg); transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1); z-index: 1000; overflow: hidden; display: flex; flex-direction: column; }
+        aside:hover { width: 290px; }
+        .side-profile { padding: 35px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: center; }
+        .profile-name { opacity: 0; transition: 0.3s; font-weight: 700; margin-top: 10px; white-space: nowrap; font-size: 18px; }
+        aside:hover .profile-name { opacity: 1; }
+        .nav-item { padding: 22px 25px; display: flex; align-items: center; gap: 20px; cursor: pointer; color: #a0a0c0; transition: 0.3s; white-space: nowrap; }
+        .nav-item:hover { color: white; background: rgba(255,255,255,0.05); }
+        .nav-item span { opacity: 0; transition: 0.3s; }
+        aside:hover .nav-item span { opacity: 1; }
+        .exit-btn:hover { color: var(--status-red) !important; }
+
+        /* --- 5. ПОЛЬЗОВАТЕЛИ (п.5, Источник 3, 6, 10) --- */
+        .mgmt-layout { display: flex; justify-content: center; gap: 40px; padding: 25px; }
+        .glass-box { background: var(--card-bg); border: 1.5px solid rgba(255,255,255,0.1); border-radius: 18px; padding: 30px; width: 100%; }
+        .gender-btn { padding: 12px; border-radius: 10px; border: 1.5px solid #444; cursor: pointer; flex: 1; text-align: center; transition: 0.3s; }
+        .gender-btn:hover.male { color: #3498db; border-color: #3498db; }
+        .gender-btn:hover.female { color: #e91e63; border-color: #e91e63; }
+        .gender-btn.active.male { background: rgba(52, 152, 219, 0.2); border-color: #3498db; color: #3498db; }
+        .gender-btn.active.female { background: rgba(233, 30, 99, 0.2); border-color: #e91e63; color: #e91e63; }
+        .blur-pass { filter: blur(10px); cursor: pointer; transition: 0.4s; }
+        .blur-pass.revealed { filter: blur(0); }
+
+        /* --- 6. КОНСТРУКТОР ТАБЛИЦ (п.6, 7, 8, 9) --- */
+        .size-input { width: 80px; padding: 12px; border-radius: 15px; border: 2.5px solid var(--accent-purple); background: #000; color: white; text-align: center; outline: none; }
+        .main-table { width: 100%; border-collapse: collapse; margin-top: 25px; background: rgba(25, 26, 42, 0.7); }
+        .main-table td, .main-table th { border: 1.2px solid rgba(255,255,255,0.15); padding: 14px; text-align: center; color: #fff; text-shadow: 2px 2px 3px #000; }
+        .cell-selected { outline: 2.5px dashed #2ecc71 !important; outline-offset: -2px; z-index: 5; }
+        
+        .floating-menu { position: fixed; background: #1a1b2e; border: 2px solid var(--accent-purple); border-radius: 15px; padding: 20px; z-index: 2000; display: none; box-shadow: 0 15px 50px rgba(0,0,0,0.9); width: 260px; }
+        .palette { display: grid; grid-template-columns: repeat(4, 2fr); gap: 12px; margin-top: 15px; }
+        .color-dot { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 1.5px solid rgba(255,255,255,0.2); position: relative; }
+        .color-dot.active::after { content: "\f00c"; font-family: "Font Awesome 5 Free"; font-weight: 900; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; background: rgba(0,0,0,0.4); border-radius: 50%; }
+
+        .toast { position: fixed; bottom: 35px; right: 35px; padding: 22px 35px; background: #1a1b23; border-right: 7px solid var(--status-red); border-radius: 14px; display: none; z-index: 12000; }
+    </style>
+</head>
+<body>
+
+    <!-- Админ-элементы -->
+    <div id="adminBorder"></div>
+    <div id="adminTransition">
+        <i class="fas fa-exclamation-triangle admin-tri"></i>
+        <h2 style="color:white; text-align:center; font-size: 32px;">מכניסים אותך לאזור של אדמין…<br>ברוך הבא בוס!</h2>
+        <div class="loader"></div>
+    </div>
+
+    <div id="toast" class="toast"><div id="toastText" style="font-weight: 700;"></div></div>
+    <div class="watermark">“Mandarin” service • Reshatot • 2026</div>
+
+    <!-- ЭКРАН ВХОДА (п.1) -->
+    <div id="loginPage">
+        <div class="login-header">
+            <h1>מנדרין</h1>
+            <p>מערכת ניטור דוחות רשתית יומית וניהולית</p>
+        </div>
+        <div class="login-card">
+            <div class="login-logo"></div>
+            <div class="field"><i class="fas fa-id-card"></i><input type="text" id="logId" placeholder="מספר אישי"></div>
+            <div class="field"><i class="fas fa-key"></i><input type="password" id="logPass" placeholder="סיסמה"></div>
+            <button class="login-btn" onclick="handleAuth()">התחברות למערכת</button>
+            <div class="forgot-pass">במקרה אם שכחת את הסיסמתך יש לדבר עם מנהלים</div>
+        </div>
+    </div>
+
+    <!-- ОСНОВНОЙ ИНТЕРФЕЙС -->
+    <div id="mainApp" style="display:none; height:100vh; flex-direction:row;">
+        <!-- БОКОВОЕ МЕНЮ (п.4) -->
+        <aside id="sidebar">
+            <div class="side-profile">
+                <i class="fas fa-user-circle" style="font-size: 45px; color: var(--accent-cyan);" id="sideIcon"></i>
+                <div class="profile-name" id="sideName">שלום, אורח</div>
+            </div>
+            <div id="sidebarReports" style="flex:1;"></div>
+            <div id="adminTools" style="display:none; border-top: 1px solid #333;">
+                <div class="nav-item" onclick="showTab('users')"><i class="fas fa-users-cog"></i><span>ניהול משתמשים</span></div>
+                <div class="nav-item" onclick="showTab('builder')"><i class="fas fa-plus-square"></i><span>הוספת דוח חדש</span></div>
+            </div>
+            <div class="nav-item exit-btn" onclick="location.reload()"><i class="fas fa-power-off"></i><span>יציאה מהמערכת</span></div>
+        </aside>
+
+        <main style="flex:1; margin-left:75px; display:flex; flex-direction:column; position: relative;">
+            <!-- ВЕРХНИЙ ДАШБОРД (п.2г) -->
+            <header style="height:75px; background:var(--sidebar-bg); display:flex; justify-content:space-between; align-items:center; padding:0 40px; border-bottom: 2px solid #333;">
+                <div style="width:120px;"></div>
+                <div id="dashHeader" style="font-size: 22px; font-weight: 800; color: var(--accent-cyan); display: flex; align-items: center; gap: 12px;">
+                    מנדרין - מערכת ניטור
+                </div>
+                <div style="color: #888;">Sunday, March 29, 2026</div>
+            </header>
+
+            <div style="padding:45px; overflow-y:auto; flex:1;" id="mainContent">
+                
+                <!-- УПРАВЛЕНИЕ ПОЛЬЗОВАТЕЛЯМИ (п.5) -->
+                <div id="tab-users" style="display:none;">
+                    <div class="mgmt-layout">
+                        <div class="glass-box">
+                            <h3>רשימת משתמשים</h3>
+                            <div id="uList"></div>
+                        </div>
+                        <div class="glass-box">
+                            <h3>הוספת משתמש חדש</h3>
+                            <div class="field"><input type="text" id="nId" placeholder="מספר אישי"></div>
+                            <div class="field"><input type="text" id="nFull" placeholder="שם מלא"></div>
+                            <div style="display:flex; gap:12px; margin-bottom:25px;">
+                                <div class="gender-btn male" id="gm" onclick="setGender('male')"><i class="fas fa-mars"></i> חייל</div>
+                                <div class="gender-btn female" id="gf" onclick="setGender('female')"><i class="fas fa-venus"></i> חיילת</div>
+                            </div>
+                            <div class="field"><input type="password" id="nPass" placeholder="סיסמה"></div>
+                            <div style="margin-bottom:20px; display:flex; align-items:center; gap:10px;">
+                                <input type="checkbox" id="nAdmin" style="transform: scale(1.3);"> 
+                                <span style="font-weight:700;">חשבון ניהולי</span>
+                            </div>
+                            <button class="login-btn" id="saveUBtn" disabled onclick="saveUser()">שמור משתמש</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- КОНСТРУКТОР ОТЧЕТОВ (п.6, 7, 8) -->
+                <div id="tab-builder" style="display:none;">
+                    <div id="builderInit" class="glass-box" style="max-width: 650px; margin: 0 auto; text-align:center;">
+                        <h2 style="margin-bottom:30px;">הוספת דוח חדש</h2>
+                        <div class="field"><input type="text" id="repName" placeholder="שם הדוח"></div>
+                        <div style="display:flex; justify-content:center; align-items:center; gap:25px; margin:35px 0;">
+                            <input type="number" id="rows" class="size-input" placeholder="שורות">
+                            <span style="font-weight:900; font-size: 26px; color: var(--accent-purple);">X</span>
+                            <input type="number" id="cols" class="size-input" placeholder="עמודות">
+                        </div>
+                        <button class="login-btn" id="createTableBtn" disabled onclick="initConstructor()">צור טבלה</button>
+                    </div>
+                    <div id="constructorArea" style="display:none;">
+                        <h2 id="editTitle" style="text-align:center; color: var(--accent-cyan); margin-bottom: 30px;"></h2>
+                        <div id="tableTarget" style="overflow-x:auto;"></div>
+                        <div style="margin-top:40px; text-align:center;">
+                            <button class="login-btn" style="width:250px;" onclick="saveReport()">אשר ושמור דוח</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ПРОСМОТР (п.3) -->
+                <div id="tab-view" style="display:none;">
+                    <h2 id="vName" style="margin-bottom: 30px;"></h2>
+                    <div style="display:flex; gap:15px; margin-bottom:30px;">
+                        <button class="login-btn" style="width:auto; padding:12px 25px; background:#28a745;"><i class="fas fa-file-excel"></i> הורד .xlsm</button>
+                        <button class="login-btn" style="width:auto; padding:12px 25px;"><i class="fas fa-envelope"></i> שלח במייל</button>
+                    </div>
+                    <div id="vTarget"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ВСПЛЫВАЮЩЕЕ МЕНЮ КОНСТРУКТОРА (п.8в, г, д) -->
+    <div id="ctxMenu" class="floating-menu">
+        <div style="font-weight:800; border-bottom:1.5px solid #444; padding-bottom:10px; margin-bottom:18px; color: var(--accent-purple);">הרשאות משתמשים</div>
+        <div style="margin-bottom:12px; display:flex; align-items:center; gap:10px;">
+            <input type="checkbox" id="pText" style="transform: scale(1.2);"> עריכת טקסט
+        </div>
+        <div style="margin-bottom:15px; display:flex; align-items:center; gap:10px;">
+            <input type="checkbox" id="pColor" onchange="togglePaletteMode()" style="transform: scale(1.2);"> שינוי צבע
+        </div>
+        <div style="font-size:14px; margin-bottom:10px; font-weight: 700;" id="paletteTitle">בחר צבע:</div>
+        <div class="palette" id="palette"></div>
+        <button class="login-btn" style="font-size:14px; padding:10px; margin-top:20px;" onclick="applyCtx()">אישור הגדרות</button>
+        <button class="login-btn" style="font-size:14px; padding:10px; margin-top:8px; background:#333;" onclick="resetCellColor()">איפוס צבע</button>
+    </div>
+
+    <script>
+        let dbUsers = JSON.parse(localStorage.getItem('m456_u_v3') || '{"Admin":{"full":"מנהל מערכת","ps":"admin","gen":"male","role":"admin"}}');
+        let dbReports = JSON.parse(localStorage.getItem('m456_r_v3') || '[]');
+        let currentU = null, isAdminMode = false, selectedGen = null, isSelecting = false, multiSelect = [];
+
+        // --- AUTH (п.1, 2) ---
+        document.addEventListener('keydown', e => { if(e.key === 'Enter') handleAuth(); });
+        function handleAuth() {
+            const id = document.getElementById('logId').value, ps = document.getElementById('logPass').value;
+            if(!id || !ps) return toast("זה לא עובד ככה:) צריך להקליд משהו");
+            if(dbUsers[id] && dbUsers[id].ps === ps) {
+                currentU = dbUsers[id]; isAdminMode = currentU.role === 'admin';
+                if(isAdminMode) {
+                    document.getElementById('adminTransition').style.display = 'flex';
+                    setTimeout(startApp, 3000); // 3000 мс по ТЗ
+                } else startApp();
+            } else toast("אופס לא מצאנו אותך במערכת. תנסה שוב!");
+        }
+
+        function startApp() {
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('adminTransition').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'flex';
+            document.getElementById('sideName').innerText = "שלום, " + currentU.full;
+            document.getElementById('sideIcon').style.color = currentU.gen === 'female' ? '#e91e63' : '#00f2ff';
+            if(isAdminMode) {
+                document.getElementById('adminBorder').style.display = 'block';
+                document.getElementById('adminTools').style.display = 'block';
+                document.getElementById('dashHeader').innerHTML = `<i class="fas fa-exclamation-triangle" style="color:red"></i> מנדרין - אזור מנהל`;
+                renderUsers();
+            } else { toast(`שלום, ${currentU.full}`); }
+            renderSidebar();
+        }
+
+        // --- ПОЛЬЗОВАТЕЛИ (п.5) ---
+        function setGender(g) { selectedGen = g; document.getElementById('gm').classList.toggle('active', g==='male'); document.getElementById('gf').classList.toggle('active', g==='female'); checkUForm(); }
+        function checkUForm() { document.getElementById('saveUBtn').disabled = !(document.getElementById('nId').value && document.getElementById('nFull').value && document.getElementById('nPass').value && selectedGen); }
+        document.querySelectorAll('#tab-users input').forEach(i => i.oninput = checkUForm);
+
+        function saveUser() {
+            const id = document.getElementById('nId').value;
+            dbUsers[id] = { 
+                full: document.getElementById('nFull').value, ps: document.getElementById('nPass').value, 
+                gen: selectedGen, role: document.getElementById('nAdmin').checked ? 'admin' : 'user' 
+            };
+            localStorage.setItem('m456_u_v3', JSON.stringify(dbUsers)); renderUsers(); toast("משתמש נשמר");
+        }
+
+        function renderUsers() {
+            const c = document.getElementById('uList'); c.innerHTML = "";
+            Object.keys(dbUsers).forEach(id => {
+                const u = dbUsers[id];
+                const ic = u.gen === 'female' ? '<i class="fas fa-user" style="color:#e91e63"></i>' : '<i class="fas fa-user" style="color:#3498db"></i>';
+                const adminIcon = u.role === 'admin' ? '<i class="fas fa-star" style="color:gold; font-size:12px;"></i>' : '';
+                c.innerHTML += `<div style="display:flex; justify-content:space-between; padding:12px; border-bottom:1px solid #333; align-items:center;">
+                    <span>${ic} ${u.full} ${adminIcon} (${id})</span>
+                    <span class="blur-pass" onclick="this.classList.toggle('revealed')">${u.ps}</span>
+                    <i class="fas fa-trash" style="color:red; cursor:pointer" onclick="deleteU('${id}')"></i>
+                </div>`;
+            });
+        }
+        function deleteU(id) { if(id === "Admin") return; delete dbUsers[id]; localStorage.setItem('m456_u_v3', JSON.stringify(dbUsers)); renderUsers(); }
+
+        // --- КОНСТРУКТОР (п.6, 7, 8, 9) ---
+        document.getElementById('rows').oninput = document.getElementById('cols').oninput = () => {
+            document.getElementById('createTableBtn').disabled = !(document.getElementById('rows').value && document.getElementById('cols').value);
+        };
+
+        function initConstructor() {
+            const r = document.getElementById('rows').value, c = document.getElementById('cols').value, nm = document.getElementById('repName').value;
+            if(!r || !c || !nm) return;
+            document.getElementById('builderInit').style.display = 'none';
+            document.getElementById('constructorArea').style.display = 'block';
+            document.getElementById('editTitle').innerText = nm;
+            let html = `<table class="main-table" id="bTable">`;
+            for(let i=0; i<r; i++) {
+                html += "<tr>";
+                for(let j=0; j<c; j++) html += `<td contenteditable="true" onmousedown="cellDown(this, event)" onmouseover="cellOver(this)">-</td>`;
+                html += "</tr>";
+            }
+            document.getElementById('tableTarget').innerHTML = html + "</table>";
+            initPalette();
+        }
+
+        function initPalette() {
+            const colors = ['#ff4d4d', '#ffeb3b', '#2ecc71', '#ff8c00', '#3498db', '#ffffff', '#9b59b6', '#2980b9'];
+            const p = document.getElementById('palette'); p.innerHTML = "";
+            colors.forEach(c => {
+                const dot = document.createElement('div'); dot.className = 'color-dot'; dot.style.backgroundColor = c;
+                dot.onclick = () => selectColorInMenu(dot, c);
+                p.appendChild(dot);
+            });
+        }
+
+        function cellDown(el, e) {
+            if(!isAdminMode) return;
+            isSelecting = true;
+            document.querySelectorAll('.cell-selected').forEach(x => x.classList.remove('cell-selected'));
+            el.classList.add('cell-selected');
+        }
+        function cellOver(el) { if(isSelecting) el.classList.add('cell-selected'); }
+        
+        window.onmouseup = (e) => {
+            if(!isSelecting) return;
+            isSelecting = false;
+            const sel = document.querySelectorAll('.cell-selected');
+            if(sel.length > 0) {
+                const menu = document.getElementById('ctxMenu');
+                menu.style.display = 'block';
+                menu.style.left = Math.min(e.pageX, window.innerWidth - 280) + "px";
+                menu.style.top = Math.min(e.pageY, window.innerHeight - 400) + "px";
+            }
+        };
+
+        function togglePaletteMode() {
+            const multi = document.getElementById('pColor').checked;
+            document.getElementById('paletteTitle').innerText = multi ? "בחר צבעים זמינים (Macro):" : "בחר צבע:";
+            document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+        }
+
+        function selectColorInMenu(dot, color) {
+            const multi = document.getElementById('pColor').checked;
+            if(!multi) {
+                document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+                dot.classList.add('active');
+                document.querySelectorAll('.cell-selected').forEach(td => td.style.backgroundColor = color);
+            } else {
+                dot.classList.toggle('active');
+            }
+        }
+
+        function resetCellColor() { document.querySelectorAll('.cell-selected').forEach(td => td.style.backgroundColor = ''); }
+
+        function applyCtx() {
+            const edit = document.getElementById('pText').checked;
+            const multiColor = document.getElementById('pColor').checked;
+            const selectedColors = Array.from(document.querySelectorAll('.color-dot.active')).map(d => d.style.backgroundColor);
+            
+            document.querySelectorAll('.cell-selected').forEach(td => {
+                td.dataset.edit = edit;
+                td.dataset.paint = multiColor;
+                td.dataset.allowedColors = JSON.stringify(selectedColors);
+                td.classList.remove('cell-selected');
+            });
+            document.getElementById('ctxMenu').style.display = 'none';
+        }
+
+        function saveReport() {
+            const t = document.getElementById('bTable');
+            const data = Array.from(t.rows).map(r => Array.from(r.cells).map(c => ({
+                txt: c.innerText, bg: c.style.backgroundColor, 
+                edit: c.dataset.edit === 'true', 
+                paint: c.dataset.paint === 'true',
+                colors: JSON.parse(c.dataset.allowedColors || '[]')
+            })));
+            dbReports.push({ name: document.getElementById('repName').value, grid: data });
+            localStorage.setItem('m456_r_v3', JSON.stringify(dbReports));
+            renderSidebar(); showTab('builder'); toast("דוח נשמר!");
+        }
+
+        // --- ПРОСМОТР (п.3, 8и) ---
+        function viewRep(idx) {
+            const r = dbReports[idx];
+            document.getElementById('vName').innerText = r.name;
+            let html = `<table class="main-table">`;
+            r.grid.forEach(row => {
+                html += "<tr>";
+                row.forEach(cell => {
+                    const e = cell.edit ? 'contenteditable="true"' : '';
+                    const d = cell.paint ? `ondblclick="cycleColor(this, ${idx})"` : '';
+                    html += `<td ${e} ${d} style="background-color:${cell.bg}">${cell.txt}</td>`;
+                });
+                html += "</tr>";
+            });
+            document.getElementById('vTarget').innerHTML = html + "</table>"; showTab('view');
+        }
+
+        function cycleColor(td, reportIdx) {
+            // Находим данные ячейки в БД для получения списка разрешенных цветов
+            const rowIndex = td.parentElement.rowIndex;
+            const cellIndex = td.cellIndex;
+            const allowed = dbReports[reportIdx].grid[rowIndex][cellIndex].colors;
+            if(!allowed || allowed.length === 0) return;
+
+            let curr = td.style.backgroundColor;
+            // Учет прозрачности/пустого цвета
+            const pal = ['transparent', ...allowed];
+            let i = pal.indexOf(curr);
+            if (i === -1) i = 0;
+            td.style.backgroundColor = pal[(i + 1) % pal.length];
+        }
+
+        function renderSidebar() {
+            const c = document.getElementById('sidebarReports'); c.innerHTML = "";
+            dbReports.forEach((r, i) => {
+                const item = document.createElement('div');
+                item.className = 'nav-item';
+                item.onclick = () => viewRep(i);
+                item.innerHTML = `<i class="fas fa-file-alt"></i><span>${r.name}</span>`;
+                if(isAdminMode) {
+                    const editIcon = document.createElement('i');
+                    editIcon.className = 'fas fa-pencil-alt';
+                    editIcon.style.marginRight = 'auto';
+                    editIcon.onclick = (e) => { e.stopPropagation(); editExisting(i); };
+                    item.appendChild(editIcon);
+                }
+                c.appendChild(item);
+            });
+        }
+
+        function editExisting(idx) {
+            const r = dbReports[idx];
+            document.getElementById('repName').value = r.name;
+            document.getElementById('rows').value = r.grid.length;
+            document.getElementById('cols').value = r.grid.length;
+            showTab('builder');
+            initConstructor();
+            // Загрузка данных в таблицу конструктора
+            const table = document.getElementById('bTable');
+            r.grid.forEach((row, i) => {
+                row.forEach((cell, j) => {
+                    const td = table.rows[i].cells[j];
+                    td.innerText = cell.txt;
+                    td.style.backgroundColor = cell.bg;
+                    td.dataset.edit = cell.edit;
+                    td.dataset.paint = cell.paint;
+                    td.dataset.allowedColors = JSON.stringify(cell.colors);
+                });
+            });
+        }
+
+        function showTab(t) {
+            ['tab-users', 'tab-builder', 'tab-view'].forEach(id => document.getElementById(id).style.display = 'none');
+            document.getElementById('tab-'+t).style.display = 'block';
+            if(t==='builder') { document.getElementById('builderInit').style.display='block'; document.getElementById('constructorArea').style.display='none'; }
+        }
+        function toast(m) { const t = document.getElementById('toast'); document.getElementById('toastText').innerText = m; t.style.display='block'; setTimeout(()=>t.style.display='none', 4000); }
+    </script>
+</body>
+</html>
